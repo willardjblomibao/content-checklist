@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { addMonths, eachDayOfInterval, endOfMonth, format, isAfter, startOfMonth, startOfWeek, endOfWeek } from 'date-fns'
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
@@ -78,6 +78,12 @@ export function LogCalendar({
   loading?: boolean
 }) {
   const today = iso(new Date())
+  // Slide the grid in from the side you navigated toward.
+  const prevMonthRef = useRef(month)
+  const direction = month.getTime() >= prevMonthRef.current.getTime() ? 'right' : 'left'
+  useEffect(() => {
+    prevMonthRef.current = month
+  }, [month])
   const summary = useMemo(() => summarizeMonth(month, counts, startDate, today), [month, counts, startDate, today])
   const gridDays = useMemo(
     () =>
@@ -134,7 +140,7 @@ export function LogCalendar({
       </div>
 
       {/* missed banner */}
-      <div className="px-5">
+      <div className="px-5 animate-fade-in" key={`banner-${format(month, 'yyyy-MM')}`}>
         {summary.missed.length > 0 ? (
           <div className="flex items-start gap-2.5 rounded-xl bg-clay-50 border border-clay-100 px-3.5 py-2.5">
             <AlertTriangle className="h-4 w-4 text-clay-600 mt-0.5 shrink-0" />
@@ -183,7 +189,10 @@ export function LogCalendar({
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <div
+          key={format(month, 'yyyy-MM')}
+          className={cn('grid grid-cols-7 gap-1', direction === 'right' ? 'animate-slide-in-right' : 'animate-slide-in-left')}
+        >
           {gridDays.map((day) => {
             const d = iso(day)
             const inMonth = d.slice(0, 7) === format(month, 'yyyy-MM')
@@ -205,11 +214,12 @@ export function LogCalendar({
             const cell = (
               <div
                 className={cn(
-                  'relative h-11 sm:h-12 rounded-lg flex flex-col items-center justify-center text-[13px] font-semibold transition-colors',
+                  'relative h-11 sm:h-12 rounded-lg flex flex-col items-center justify-center text-[13px] font-semibold transition-all duration-150',
                   state === 'outside' && 'text-transparent',
                   state === 'logged' && 'bg-pine-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]',
                   state === 'missed' && 'bg-clay-50 text-clay-600 ring-1 ring-inset ring-clay-100',
-                  state === 'missed' && canBackfill && 'hover:bg-clay-100 hover:ring-clay-500',
+                  state === 'missed' && canBackfill && 'hover:bg-clay-100 hover:ring-clay-500 hover:scale-[1.04]',
+                  state === 'logged' && 'hover:brightness-110',
                   state === 'today-open' && 'bg-white text-amber-600 ring-2 ring-inset ring-amber-500',
                   state === 'weekend' && 'bg-ink-50 text-ink-400',
                   state === 'future' && 'text-ink-300',

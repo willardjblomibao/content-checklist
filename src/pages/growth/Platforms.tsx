@@ -92,7 +92,7 @@ export default function Platforms() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {platforms.map((p) => (
-            <Card key={p.id} className={cn('p-5 relative overflow-hidden group', !p.active && 'opacity-70')}>
+            <Card key={p.id} className={cn('lift p-5 relative overflow-hidden group', !p.active && 'opacity-70')}>
               <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: p.color }} />
               <div className="flex items-start gap-3">
                 <span

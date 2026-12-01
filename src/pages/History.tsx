@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CountUp } from '../components/ui/motion'
 import { useNavigate } from 'react-router-dom'
 import { format, subDays } from 'date-fns'
 import {
@@ -252,14 +253,14 @@ export default function History() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Entries" value={summary.entries.toLocaleString()} sub={`${summary.days} day${summary.days === 1 ? '' : 's'} logged`} />
-        <StatCard label="Items produced" value={summary.items.toLocaleString()} highlight />
+        <StatCard label="Entries" value={<CountUp value={summary.entries} />} sub={`${summary.days} day${summary.days === 1 ? '' : 's'} logged`} />
+        <StatCard label="Items produced" value={<CountUp value={summary.items} />} highlight />
         <StatCard
           label="Completion rate"
-          value={summary.completion === null ? '—' : `${summary.completion}%`}
+          value={summary.completion === null ? '—' : <CountUp value={summary.completion} suffix="%" />}
           sub="Items marked completed"
         />
-        <StatCard label="Avg items / day" value={summary.perDay.toFixed(1)} sub="On days with a log" />
+        <StatCard label="Avg items / day" value={<CountUp value={summary.perDay} decimals={1} />} sub="On days with a log" />
       </div>
 
       {/* Filters */}

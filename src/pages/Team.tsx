@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { CountUp } from '../components/ui/motion'
 import { Plus, Pencil, UserX, UserCheck, Link2, Search } from 'lucide-react'
 import { supabase, createIsolatedAuthClient } from '../lib/supabase'
 import { useToast } from '../contexts/ToastContext'
@@ -104,8 +105,8 @@ export default function Team() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Team members" value={members.filter((m) => m.status === 'active').length} sub={`${members.filter((m) => m.status === 'inactive').length} inactive`} />
-        <StatCard label="Active assistants" value={activeAssistants.length} highlight />
+        <StatCard label="Team members" value={<CountUp value={members.filter((m) => m.status === 'active').length} />} sub={`${members.filter((m) => m.status === 'inactive').length} inactive`} />
+        <StatCard label="Active assistants" value={<CountUp value={activeAssistants.length} />} highlight />
         <StatCard
           label="Online now"
           value={

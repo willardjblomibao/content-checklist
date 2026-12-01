@@ -111,9 +111,9 @@ export function Sidebar() {
       <div className="px-3.5">
         <Link
           to="/daily-log"
-          className="flex items-center gap-2 rounded-[10px] bg-pine-600 hover:bg-pine-700 text-white px-3.5 py-2.5 text-sm font-semibold shadow-btn transition-colors"
+          className="flex items-center gap-2 rounded-[10px] bg-pine-600 hover:bg-pine-700 text-white px-3.5 py-2.5 text-sm font-semibold shadow-btn transition-all hover:-translate-y-0.5 active:translate-y-0 group"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 transition-transform group-hover:rotate-90" />
           Log today's work
           <kbd className="ml-auto text-[10px] font-semibold text-white/80 border border-white/30 rounded px-1.5 py-px">N</kbd>
         </Link>

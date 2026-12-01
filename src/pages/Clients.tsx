@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { CountUp } from '../components/ui/motion'
 import { Plus, Pencil, Link2, Copy, Check, Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../contexts/ToastContext'
@@ -52,9 +53,9 @@ export default function Clients() {
       />
 
       <div className="grid grid-cols-3 gap-3 max-w-2xl">
-        <StatCard label="Active" value={activeCount} highlight />
-        <StatCard label="Inactive" value={clients.length - activeCount} />
-        <StatCard label="Total" value={clients.length} />
+        <StatCard label="Active" value={<CountUp value={activeCount} />} highlight />
+        <StatCard label="Inactive" value={<CountUp value={clients.length - activeCount} />} />
+        <StatCard label="Total" value={<CountUp value={clients.length} />} />
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -87,7 +88,7 @@ export default function Clients() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {shown.map((c) => (
-            <Card key={c.id} className={cn('p-5 flex flex-col gap-4 transition-shadow hover:shadow-soft', c.status === 'inactive' && 'opacity-70')}>
+            <Card key={c.id} className={cn('lift p-5 flex flex-col gap-4', c.status === 'inactive' && 'opacity-70')}>
               <div className="flex items-start gap-3">
                 <span className={cn('h-11 w-11 rounded-xl text-white flex items-center justify-center text-base font-bold shrink-0', clientColor(c.id))}>
                   {c.name.slice(0, 1).toUpperCase()}

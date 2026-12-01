@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { PageSpinner } from './ui/primitives'
+import { SplashScreen } from './ui/primitives'
 
 export function ProtectedRoute({
   children,
@@ -25,12 +25,12 @@ export function ProtectedRoute({
     }
   }, [profile?.status, signOut])
 
-  if (loading) return <PageSpinner />
+  if (loading) return <SplashScreen />
   if (!session) return <Navigate to="/login" replace />
-  if (!profile) return <PageSpinner />
+  if (!profile) return <SplashScreen />
   // Session still exists for a moment while signOut() above completes —
   // show a spinner rather than navigating anywhere until it actually clears.
-  if (profile.status === 'inactive') return <PageSpinner />
+  if (profile.status === 'inactive') return <SplashScreen />
   if (adminOnly && !isAdmin) return <Navigate to="/" replace />
 
   return children
