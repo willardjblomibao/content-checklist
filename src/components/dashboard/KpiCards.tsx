@@ -1,4 +1,5 @@
 import { Video, GalleryHorizontal, FileText, Repeat, Layers, CalendarDays } from 'lucide-react'
+import { CountUp } from '../ui/motion'
 import { format } from 'date-fns'
 import { Segmented, StatCard } from '../ui/primitives'
 import { percentChange } from '../../lib/utils'
@@ -54,7 +55,7 @@ export function KpiCards({
   ]
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+    <div className="stagger grid grid-cols-2 lg:grid-cols-5 gap-3">
       {tiles.map((tile, i) => {
         const value = sum(totals, [...tile.keys])
         let delta: string | undefined
@@ -81,7 +82,7 @@ export function KpiCards({
           <StatCard
             key={tile.label}
             label={tile.label}
-            value={value}
+            value={<CountUp value={value} />}
             delta={delta}
             hint={hint}
             deltaGood={good}

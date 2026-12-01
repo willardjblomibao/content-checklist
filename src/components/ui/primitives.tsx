@@ -203,10 +203,73 @@ export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={cn('h-5 w-5 animate-spin text-ink-400', className)} />
 }
 
-export function PageSpinner() {
+// ---------- Splash (first load, before we know who's signed in) ----------
+export function SplashScreen() {
   return (
-    <div className="flex items-center justify-center py-24">
-      <Spinner className="h-6 w-6" />
+    <div className="min-h-screen flex flex-col items-center justify-center gap-5 bg-canvas animate-fade-in" role="status" aria-live="polite">
+      <span className="sr-only">Loading Partnerlee…</span>
+      <div className="relative">
+        <span className="absolute inset-0 rounded-2xl bg-pine-500/30 animate-ping" />
+        <div className="relative h-14 w-14 rounded-2xl bg-gradient-to-br from-pine-500 to-pine-800 flex items-center justify-center shadow-btn">
+          <svg viewBox="0 0 24 24" className="h-7 w-7 text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="2.18" />
+            <path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5" />
+          </svg>
+        </div>
+      </div>
+      <div className="w-40 h-1 rounded-full bg-ink-200/70 overflow-hidden">
+        <div className="h-full w-1/3 rounded-full bg-pine-500 animate-[loading-bar_1.1s_ease-in-out_infinite]" />
+      </div>
+    </div>
+  )
+}
+
+// ---------- Skeletons ----------
+/** A shimmering placeholder block. Size it with className (h-*, w-*, rounded-*). */
+export function Skeleton({ className }: { className?: string }) {
+  return (
+    <span className={cn('relative block overflow-hidden rounded-md bg-ink-200/70', className)} aria-hidden="true">
+      <span className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/80 to-transparent" />
+    </span>
+  )
+}
+
+/** Placeholder for a row of stat tiles while numbers load. */
+export function StatTilesSkeleton({ count = 4, className }: { count?: number; className?: string }) {
+  return (
+    <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3', className)} role="status" aria-label="Loading">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="rounded-2xl border border-ink-100 bg-white p-4 sm:p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-7 w-7 rounded-lg" />
+          </div>
+          <Skeleton className="h-7 w-20" />
+          <Skeleton className="h-3 w-28" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Generic loading placeholder: a few list-like rows. Used wherever a page or
+ * card is waiting for data (it replaces the old centred spinner).
+ */
+export function PageSpinner({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="px-5 py-5 flex flex-col gap-4 animate-fade-in" role="status" aria-live="polite">
+      <span className="sr-only">Loading…</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3">
+          <Skeleton className="h-9 w-9 rounded-[10px] shrink-0" />
+          <div className="flex-1 flex flex-col gap-2">
+            <Skeleton className={cn('h-3', i % 3 === 0 ? 'w-2/5' : i % 3 === 1 ? 'w-1/3' : 'w-1/2')} />
+            <Skeleton className={cn('h-2.5', i % 2 === 0 ? 'w-1/4' : 'w-1/5')} />
+          </div>
+          <Skeleton className="h-5 w-14 rounded-full" />
+        </div>
+      ))}
     </div>
   )
 }
@@ -333,7 +396,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        'rounded-2xl border p-4 sm:p-5 flex flex-col min-w-0',
+        'lift rounded-2xl border p-4 sm:p-5 flex flex-col min-w-0',
         highlight
           ? 'bg-gradient-to-br from-pine-700 to-pine-900 border-transparent text-white'
           : 'bg-white border-ink-100 shadow-card',

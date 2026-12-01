@@ -24,7 +24,42 @@
   }
 }
 
+@layer base {
+  /* Respect the OS "reduce motion" setting everywhere: no transitions,
+     no entrance animations, no count-ups (handled in useCountUp), no confetti. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
 @layer utilities {
+  /* Staggered entrance for direct children (dashboard sections, tile rows). */
+  .stagger > * {
+    animation: fade-up 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .stagger > *:nth-child(6) { animation-delay: 200ms; }
+  .stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+  /* Gentle lift for things you can hover. */
+  .lift {
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+  }
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 8px 0 rgba(20, 40, 30, 0.05), 0 12px 28px -10px rgba(20, 40, 30, 0.14);
+  }
+
   .scrollbar-thin::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -56,4 +91,14 @@
   .brand-title-lg {
     -webkit-text-stroke: 2px #fff;
   }
+}
+
+@keyframes fade-up {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes loading-bar {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(330%); }
 }

@@ -1,7 +1,7 @@
 // Bump this whenever you add a new batch of items below — that's what
 // makes the popup show up again for everyone, exactly once, until they
 // dismiss it. Old version strings are harmless to leave in git history.
-export const WHATS_NEW_VERSION = '2026-11-partnerlee-2.1'
+export const WHATS_NEW_VERSION = '2026-12-partnerlee-2.2'
 
 export interface WhatsNewItem {
   title: string
@@ -9,6 +9,16 @@ export interface WhatsNewItem {
 }
 
 export const WHATS_NEW_ITEMS: WhatsNewItem[] = [
+  {
+    title: '🎉 Celebrations',
+    description:
+      'Confetti when you save a log, a big celebration when you hit a streak milestone (3, 7, 14, 30 and 60 days), and another when you log every workday in a month.',
+  },
+  {
+    title: '⚡ Smoother and livelier',
+    description:
+      'Numbers count up, pages fade in, loading shows placeholder shapes instead of a spinner, cards lift when you hover, and the log calendar slides between months. Turn on "reduce motion" in your device settings to switch the animations off.',
+  },
   {
     title: '📅 Log calendar: spot missed days',
     description:

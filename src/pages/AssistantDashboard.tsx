@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CountUp } from '../components/ui/motion'
 import { Link } from 'react-router-dom'
 import { Briefcase, Plus, StickyNote, Video, GalleryHorizontal, FileText, ArrowRight } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -8,11 +9,14 @@ import { ContributionHeatmap } from '../components/dashboard/ContributionHeatmap
 import { StreakCard } from '../components/dashboard/StreakCard'
 import { OtherWorkPanel } from '../components/dashboard/OtherWorkPanel'
 import { TodayHero, chipsFor } from '../components/dashboard/TodayHero'
-import { LogCalendar } from '../components/dashboard/LogCalendar'
+import { LogCalendar, summarizeMonth } from '../components/dashboard/LogCalendar'
+import { celebrate, once } from '../lib/celebrate'
+import { useToast } from '../contexts/ToastContext'
+import { subMonths } from 'date-fns'
 import { endOfMonth, format, startOfMonth } from 'date-fns'
-import { Button, Card, EmptyState, PageSpinner, Badge, PageHeader, SectionTitle } from '../components/ui/primitives'
+import { Button, Card, EmptyState, PageSpinner, StatTilesSkeleton, Badge, PageHeader, SectionTitle } from '../components/ui/primitives'
 import { PRODUCTION_FIELDS, logActivityCount, videoFormatTotals, editedSplit, logClientLabel, type ProductionLogWithRelations } from '../types/database'
-import { computeStreak, formatDate, greeting, previousPeriod, startOfMonthISO, startOfWeekISO, todayISO } from '../lib/utils'
+import { STREAK_MILESTONES, computeStreak, formatDate, greeting, previousPeriod, startOfMonthISO, startOfWeekISO, todayISO } from '../lib/utils'
 
 function rangeToDates(range: RangeKey, custom: CustomRange): { from: string; to: string } {
   const to = todayISO()
@@ -46,6 +50,8 @@ const SELECT_LOG = '*, client:clients(id, name, status)'
 
 export default function AssistantDashboard() {
   const { profile } = useAuth()
+  const { toast } = useToast()
+  const [heatLoaded, setHeatLoaded] = useState(false)
   const [range, setRange] = useState<RangeKey>('week')
   const [custom, setCustom] = useState<CustomRange>(() => ({ from: startOfMonthISO(), to: todayISO() }))
   const [logs, setLogs] = useState<ProductionLogWithRelations[]>([])
@@ -102,7 +108,10 @@ export default function AssistantDashboard() {
       )
       .eq('user_id', profile.id)
       .gte('production_date', start.toISOString().slice(0, 10))
-      .then(({ data }) => setHeatmapLogs((data ?? []) as unknown as ProductionLogWithRelations[]))
+      .then(({ data }) => {
+        setHeatmapLogs((data ?? []) as unknown as ProductionLogWithRelations[])
+        setHeatLoaded(true)
+      })
   }, [profile])
 
   // Logging calendar: every entry in the displayed month.
@@ -140,6 +149,33 @@ export default function AssistantDashboard() {
   const todayTotals = useMemo(() => sumFields(todayLogs), [todayLogs])
   const streak = useMemo(() => computeStreak(heatmapCounts), [heatmapCounts])
 
+  // Celebrations, each shown once per device: hitting a streak milestone
+  // (only once today is logged), or a perfect previous month.
+  useEffect(() => {
+    if (!profile || !heatLoaded) return
+    const today = todayISO()
+    const loggedToday = (heatmapCounts.get(today) ?? 0) > 0
+    if (loggedToday && (STREAK_MILESTONES as readonly number[]).includes(streak)) {
+      once(`pl.celebrated.streak.${profile.id}.${streak}.${today}`, () => {
+        setTimeout(() => {
+          celebrate({ intensity: 'big' })
+          toast(`🔥 ${streak}-day streak! Keep it going.`, 'success')
+        }, 500)
+      })
+      return
+    }
+    const lastMonth = startOfMonth(subMonths(new Date(), 1))
+    const summary = summarizeMonth(lastMonth, heatmapCounts, (profile.created_at ?? '').slice(0, 10))
+    if (summary.workdays >= 10 && summary.missed.length === 0) {
+      once(`pl.celebrated.month.${profile.id}.${format(lastMonth, 'yyyy-MM')}`, () => {
+        setTimeout(() => {
+          celebrate({ intensity: 'big' })
+          toast(`🎉 Perfect month! You logged every workday in ${format(lastMonth, 'MMMM')}.`, 'success')
+        }, 500)
+      })
+    }
+  }, [profile, heatLoaded, heatmapCounts, streak, toast])
+
   const todayCount = Object.values(todayTotals).reduce((a, b) => a + b, 0)
   const todayInProgress = todayLogs.reduce(
     (n, log) => n + PRODUCTION_FIELDS.filter((f) => ((log as any)[f.countKey] ?? 0) > 0 && (log as any)[f.statusKey] === 'in_progress').length,
@@ -157,14 +193,22 @@ export default function AssistantDashboard() {
   else detail = `Everything logged today is marked completed. Nice work!`
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="stagger flex flex-col gap-7">
       <PageHeader
         title={`${greeting()}, ${firstName}`}
         description={formatDate(todayISO(), 'EEEE, MMMM d, yyyy')}
       />
 
       <TodayHero
-        headline={nothingYet ? 'Ready when you are' : `${todayCount} item${todayCount === 1 ? '' : 's'} logged`}
+        headline={
+          nothingYet ? (
+            'Ready when you are'
+          ) : (
+            <>
+              <CountUp value={todayCount} /> item{todayCount === 1 ? '' : 's'} logged
+            </>
+          )
+        }
         detail={detail}
         chips={chipsFor(todayTotals, videoFormatTotals(todayLogs))}
         streak={streak}
@@ -176,7 +220,7 @@ export default function AssistantDashboard() {
         <SectionTitle aside={<RangeSwitcher value={range} onChange={setRange} custom={custom} onCustomChange={setCustom} />} className="flex-wrap">
           Your production
         </SectionTitle>
-        {loading ? <PageSpinner /> : <KpiCards totals={totals} previous={prevTotals} range={range} videoSplit={editedSplit(logs)} />}
+        {loading ? <StatTilesSkeleton count={5} className="lg:grid-cols-5" /> : <KpiCards totals={totals} previous={prevTotals} range={range} videoSplit={editedSplit(logs)} />}
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

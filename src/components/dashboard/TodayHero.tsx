@@ -1,4 +1,5 @@
 import { ReactNode } from 'react'
+import { CountUp } from '../ui/motion'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Flame, Plus } from 'lucide-react'
 
@@ -55,14 +56,16 @@ export function TodayHero({
             <div className="text-center">
               <div className="flex items-center justify-center gap-1.5">
                 <Flame className="h-7 w-7 text-amber-400" fill="currentColor" />
-                <span className="text-[32px] leading-none font-bold tabular-nums">{streak}</span>
+                <span className="text-[32px] leading-none font-bold tabular-nums">
+                  <CountUp value={streak} />
+                </span>
               </div>
               <p className="text-xs text-pine-100/85 mt-1">day streak</p>
             </div>
           )}
           <Link
             to={ctaTo}
-            className="inline-flex items-center gap-2 rounded-xl bg-white text-pine-800 px-5 py-3 text-sm font-bold shadow-soft hover:bg-pine-50 transition-colors whitespace-nowrap flex-1 sm:flex-none justify-center"
+            className="inline-flex items-center gap-2 rounded-xl bg-white text-pine-800 px-5 py-3 text-sm font-bold shadow-soft hover:bg-pine-50 hover:-translate-y-0.5 active:translate-y-0 transition-all whitespace-nowrap flex-1 sm:flex-none justify-center"
           >
             {ctaIsPrimaryAction && <Plus className="h-4 w-4" />}
             {ctaLabel}

@@ -3,7 +3,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { ToastProvider } from './contexts/ToastContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AppLayout } from './components/layout/AppLayout'
-import { PageSpinner } from './components/ui/primitives'
+import { SplashScreen } from './components/ui/primitives'
 import Login from './pages/Login'
 import DailyLog from './pages/DailyLog'
 import History from './pages/History'
@@ -25,7 +25,7 @@ import ClientReport from './pages/ClientReport'
 
 function RoleDashboard() {
   const { isAdmin, loading } = useAuth()
-  if (loading) return <PageSpinner />
+  if (loading) return <SplashScreen />
   return isAdmin ? <AdminDashboard /> : <AssistantDashboard />
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CountUp } from '../components/ui/motion'
 import { Link } from 'react-router-dom'
 import { StickyNote } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -6,7 +7,7 @@ import { usePresence } from '../contexts/PresenceContext'
 import { KpiCards, RangeSwitcher, type RangeKey, type CustomRange } from '../components/dashboard/KpiCards'
 import { ContributionHeatmap } from '../components/dashboard/ContributionHeatmap'
 import { OtherWorkPanel } from '../components/dashboard/OtherWorkPanel'
-import { Card, EmptyState, PageSpinner, PageHeader, SectionTitle } from '../components/ui/primitives'
+import { Card, EmptyState, PageSpinner, StatTilesSkeleton, PageHeader, SectionTitle } from '../components/ui/primitives'
 import { TodayHero, chipsFor } from '../components/dashboard/TodayHero'
 import { LogCalendar, summarizeMonth } from '../components/dashboard/LogCalendar'
 import { endOfMonth, format, startOfMonth } from 'date-fns'
@@ -196,12 +197,16 @@ export default function AdminDashboard() {
   const teamOtherWork = perAssistant.reduce((sum, r) => sum + r.otherWork, 0)
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="stagger flex flex-col gap-7">
       <PageHeader title="Content team" description={formatDate(todayISO(), 'EEEE, MMMM d, yyyy')} />
 
       <TodayHero
         eyebrow="Team today"
-        headline={`${todayCount} item${todayCount === 1 ? '' : 's'} logged`}
+        headline={
+          <>
+            <CountUp value={todayCount} /> item{todayCount === 1 ? '' : 's'} logged
+          </>
+        }
         detail={
           team.length === 0
             ? 'Add assistants from the Team page to start tracking.'
@@ -218,7 +223,7 @@ export default function AdminDashboard() {
         <SectionTitle aside={<RangeSwitcher value={range} onChange={setRange} custom={custom} onCustomChange={setCustom} />} className="flex-wrap">
           Team production
         </SectionTitle>
-        {!loading && <KpiCards totals={totals} previous={prevTotals} range={range} videoSplit={editedSplit(logs)} />}
+        {loading ? <StatTilesSkeleton count={5} className="lg:grid-cols-5" /> : <KpiCards totals={totals} previous={prevTotals} range={range} videoSplit={editedSplit(logs)} />}
       </section>
 
       {loading ? (

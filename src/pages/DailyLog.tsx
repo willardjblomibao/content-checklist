@@ -20,6 +20,7 @@ import { useToast } from '../contexts/ToastContext'
 import { Button, Card, Field, Input, Select, Textarea, PageSpinner, PageHeader, Segmented } from '../components/ui/primitives'
 import { PRODUCTION_FIELDS, totalItems, logClientLabel, type Client, type ProductionLogWithRelations, type ProductionStatus } from '../types/database'
 import { formatDate, todayISO, cn } from '../lib/utils'
+import { celebrate } from '../lib/celebrate'
 
 const FIELD_ICONS = [Video, Repeat, GalleryHorizontal, Repeat, FileText, Repeat]
 
@@ -286,6 +287,7 @@ export default function DailyLog() {
       toast('Saved, but short/long-form isn\'t set up in the database yet. Ask an admin to run migration 011.', 'info')
     } else {
       toast(editId ? 'Daily log updated.' : 'Daily log saved.', 'success')
+      if (!editId) celebrate({ intensity: 'small' })
     }
     navigate(isAdmin ? '/history' : '/')
   }

@@ -60,7 +60,10 @@ export function AppLayout() {
               onDailyLog ? 'pb-0' : 'pb-28 md:pb-10'
             )}
           >
-            <Outlet />
+            {/* Re-keyed per page so each navigation fades in. */}
+            <div key={pathname} className="animate-fade-up flex-1 flex flex-col">
+              <Outlet />
+            </div>
           </div>
         </main>
 
