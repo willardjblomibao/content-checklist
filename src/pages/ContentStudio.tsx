@@ -23,6 +23,8 @@ import { Button, Card, EmptyState, Input, PageHeader, Segmented, Select, Skeleto
 import { ConfirmDialog } from '../components/ui/dialog'
 import {
   HIDEABLE_CORE,
+  TITLE_LINK,
+  titleLinkOf,
   between,
   coreLabel,
   displayValue,
@@ -273,6 +275,14 @@ export default function ContentStudio() {
     const rows = visible.map((i) => Object.fromEntries(columns.map((c) => [c.label, cellText(i, c, board, team)])))
     const ws = XLSX.utils.json_to_sheet(rows, { header: columns.map((c) => c.label) })
     ws['!cols'] = columns.map((c) => ({ wch: Math.max(10, Math.round(c.width / 8)) }))
+    // Keep the title's link (e.g. Drive file) as a real hyperlink in Excel.
+    const titleCol = columns.findIndex((c) => c.core === 'title')
+    if (titleCol >= 0)
+      visible.forEach((it, r) => {
+        const url = titleLinkOf(it)
+        const cell = ws[XLSX.utils.encode_cell({ r: r + 1, c: titleCol })]
+        if (url && cell) cell.l = { Target: url }
+      })
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Content')
     XLSX.writeFile(wb, `${name} content plan.${kind}`, { bookType: kind })
@@ -564,6 +574,7 @@ export default function ContentStudio() {
           const copy = await studio.duplicateItem(i.id)
           if (copy) setOpenId(copy.id)
         }}
+        onTitleLink={(i, url) => studio.setValue(i.id, TITLE_LINK, url)}
         onDelete={(i) => {
           setOpenId(null)
           studio.deleteItems([i.id])

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, ChevronLeft, ChevronRight, Film, Images, Type, User } from 'lucide-react'
+import { Plus, ChevronLeft, ChevronRight, ExternalLink, Film, Images, Type, User } from 'lucide-react'
 import {
   addDays,
   addMonths,
@@ -13,8 +13,8 @@ import {
   startOfWeek,
 } from 'date-fns'
 import { cn } from '../../lib/utils'
-import { DOT_CLASS, statusOf, type StudioBoard, type StudioItem, type TeamMember } from '../../lib/studio'
-import { Chip, Dot } from './Cells'
+import { DOT_CLASS, statusOf, titleLinkOf, type StudioBoard, type StudioItem, type TeamMember } from '../../lib/studio'
+import { Chip, Dot, LinkPill } from './Cells'
 
 const TYPE_ICON = { video: Film, carousel: Images, text_post: Type, other: Type } as const
 
@@ -45,9 +45,17 @@ function ItemCard({
   const st = statusOf(board, item.status)
   const who = team.find((m) => m.id === item.assignee_id)?.full_name
   const Icon = item.content_type ? TYPE_ICON[item.content_type] : null
+  const link = titleLinkOf(item)
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onOpen()
+        }
+      }}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData('text/item', item.id)
@@ -55,7 +63,7 @@ function ItemCard({
       }}
       onClick={onOpen}
       className={cn(
-        'w-full rounded-lg border border-ink-200 bg-white text-left shadow-card transition hover:border-pine-300 hover:shadow-md active:scale-[0.99]',
+        'w-full cursor-pointer rounded-lg border border-ink-200 bg-white text-left shadow-card transition hover:border-pine-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-pine-500 active:scale-[0.99]',
         compact ? 'px-1.5 py-1' : 'p-2.5'
       )}
     >
@@ -63,10 +71,26 @@ function ItemCard({
         <span className="flex items-center gap-1.5 text-[11px] font-medium text-ink-800">
           <Dot color={st.color} />
           <span className="truncate">{item.title || 'Untitled'}</span>
+          {link && (
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="ml-auto shrink-0 text-sky-600 hover:text-sky-800"
+              aria-label="Open link"
+              title={link}
+            >
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
         </span>
       ) : (
         <>
-          <p className="line-clamp-2 text-sm font-semibold text-ink-900">{item.title || <span className="text-ink-400">Untitled</span>}</p>
+          <div className="flex items-start gap-2">
+            <p className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold text-ink-900">{item.title || <span className="text-ink-400">Untitled</span>}</p>
+            {link && <LinkPill url={link} className="mt-px" />}
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500">
             {showStatus && <Chip color={st.color}>{st.label}</Chip>}
             {item.post_date && <span className="font-medium text-ink-700">{format(parseISO(item.post_date), 'MMM d')}</span>}
@@ -88,7 +112,7 @@ function ItemCard({
           </div>
         </>
       )}
-    </button>
+    </div>
   )
 }
 
