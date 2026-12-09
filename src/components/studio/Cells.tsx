@@ -9,12 +9,34 @@ import {
   DOT_CLASS,
   PLATFORM_SUGGESTIONS,
   VIDEO_FORMATS,
+  linkLabel,
   type ChipColor,
   type SelectOption,
   type StudioBoard,
   type TeamMember,
 } from '../../lib/studio'
 import type { Column } from './columns'
+
+/** Small tappable pill that opens a link in a new tab (e.g. the title's Drive file). */
+export function LinkPill({ url, className }: { url: string; className?: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      title={url}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-200 hover:bg-sky-100 active:bg-sky-200',
+        className
+      )}
+    >
+      <ExternalLink className="h-3 w-3" />
+      {linkLabel(url)}
+    </a>
+  )
+}
 
 export function Chip({ color, children, className }: { color: ChipColor; children: ReactNode; className?: string }) {
   return (

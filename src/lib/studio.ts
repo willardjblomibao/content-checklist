@@ -295,3 +295,41 @@ export function parseVideoFormat(v: string): VideoFormat | null {
   if (/short|reel|tiktok|vertical|9:16|story|<\s*1/.test(s)) return 'short'
   return null
 }
+
+// ---------- Title link ----------
+// A sheet's title cell often links to the Drive file / doc for that post.
+// It's kept in the item's values under this reserved key (not a column).
+export const TITLE_LINK = '_title_link'
+
+export function normalizeUrl(s: string) {
+  const t = s.trim()
+  if (!t) return ''
+  return /^www\./i.test(t) ? `https://${t}` : t
+}
+
+export function titleLinkOf(item: Pick<StudioItem, 'values'>): string | null {
+  const v = item.values?.[TITLE_LINK]
+  return typeof v === 'string' && /^https?:\/\//i.test(v) ? v : null
+}
+
+/** Short name for a link pill, e.g. "Drive", "Canva". */
+export function linkLabel(url: string) {
+  let host = ''
+  try {
+    host = new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return 'Link'
+  }
+  if (host === 'drive.google.com') return 'Drive'
+  if (host === 'docs.google.com') {
+    if (url.includes('/spreadsheets/')) return 'Sheets'
+    if (url.includes('/presentation/')) return 'Slides'
+    return 'Docs'
+  }
+  if (host.endsWith('canva.com')) return 'Canva'
+  if (host.endsWith('youtube.com') || host === 'youtu.be') return 'YouTube'
+  if (host.endsWith('dropbox.com')) return 'Dropbox'
+  if (host.endsWith('frame.io')) return 'Frame.io'
+  if (host.endsWith('notion.so') || host.endsWith('notion.site')) return 'Notion'
+  return 'Link'
+}

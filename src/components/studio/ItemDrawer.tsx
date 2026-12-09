@@ -1,10 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, Trash2, X } from 'lucide-react'
+import { Copy, Link2, Trash2, X } from 'lucide-react'
 import { formatDistanceToNow, parseISO } from 'date-fns'
-import type { StudioBoard, StudioItem, TeamMember } from '../../lib/studio'
+import { normalizeUrl, titleLinkOf, type StudioBoard, type StudioItem, type TeamMember } from '../../lib/studio'
 import { Button } from '../ui/primitives'
-import { CellEditor } from './Cells'
+import { CellEditor, LinkPill } from './Cells'
 import { getCell, type Column } from './columns'
 
 /** Side panel with every field of one item as a full form. */
@@ -18,6 +18,7 @@ export function ItemDrawer({
   onCell,
   onDelete,
   onDuplicate,
+  onTitleLink,
 }: {
   item: StudioItem | null
   columns: Column[]
@@ -28,6 +29,7 @@ export function ItemDrawer({
   onCell: (item: StudioItem, col: Column, value: unknown) => void
   onDelete: (item: StudioItem) => void
   onDuplicate: (item: StudioItem) => void
+  onTitleLink: (item: StudioItem, url: string | null) => void
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -59,6 +61,7 @@ export function ItemDrawer({
               <CellEditor col={title} value={item.title} onChange={(v) => onCell(item, title, v)} board={board} team={team} platforms={platforms} />
             </div>
           )}
+          <TitleLinkField key={item.id} item={item} onSave={(url) => onTitleLink(item, url)} />
           {rest.map((c) => (
             <div key={c.key} className="space-y-1.5">
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">{c.label}</p>
@@ -86,5 +89,48 @@ export function ItemDrawer({
       </aside>
     </div>,
     document.body
+  )
+}
+
+/** The link behind the title (e.g. the Drive file), editable and tappable. */
+function TitleLinkField({ item, onSave }: { item: StudioItem; onSave: (url: string | null) => void }) {
+  const current = titleLinkOf(item) ?? ''
+  const [draft, setDraft] = useState(current)
+  useEffect(() => setDraft(current), [current])
+  const commit = () => {
+    const next = normalizeUrl(draft)
+    if (next === current) return
+    if (next && !/^https?:\/\//i.test(next)) {
+      setDraft(current)
+      return
+    }
+    onSave(next || null)
+  }
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Title link</p>
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
+          <input
+            type="url"
+            inputMode="url"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                setDraft(current)
+              }
+            }}
+            placeholder="Paste the Drive / Canva link"
+            className="h-10 w-full rounded-lg border border-ink-200 bg-white pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-pine-500 focus:outline-none focus:ring-2 focus:ring-pine-500/20"
+          />
+        </div>
+        {current && <LinkPill url={current} className="px-2.5 py-1.5 text-xs" />}
+      </div>
+    </div>
   )
 }

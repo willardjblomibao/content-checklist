@@ -12,8 +12,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import type { StudioBoard, StudioItem, TeamMember } from '../../lib/studio'
-import { CellEditor, Popover } from './Cells'
+import { titleLinkOf, type StudioBoard, type StudioItem, type TeamMember } from '../../lib/studio'
+import { CellEditor, LinkPill, Popover } from './Cells'
 import { getCell, type Column } from './columns'
 
 export type SortState = { key: string; dir: 'asc' | 'desc' } | null
@@ -213,14 +213,23 @@ export function StudioTable({
                       c.core === 'title' && cn('sticky left-[44px] z-10', on ? 'bg-pine-50' : 'bg-white group-hover:bg-ink-50')
                     )}
                   >
-                    <CellEditor
-                      col={c}
-                      value={getCell(item, c)}
-                      onChange={(v) => onCell(item, c, v)}
-                      board={board}
-                      team={team}
-                      platforms={platforms}
-                    />
+                    {c.core === 'title' && titleLinkOf(item) ? (
+                      <div className="flex h-full items-center">
+                        <div className="min-w-0 flex-1">
+                          <CellEditor col={c} value={getCell(item, c)} onChange={(v) => onCell(item, c, v)} board={board} team={team} platforms={platforms} />
+                        </div>
+                        <LinkPill url={titleLinkOf(item)!} className="mr-2" />
+                      </div>
+                    ) : (
+                      <CellEditor
+                        col={c}
+                        value={getCell(item, c)}
+                        onChange={(v) => onCell(item, c, v)}
+                        board={board}
+                        team={team}
+                        platforms={platforms}
+                      />
+                    )}
                   </td>
                 ))}
                 <td className="border-l border-ink-100" />

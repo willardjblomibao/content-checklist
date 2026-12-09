@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Papa from 'papaparse'
 import * as XLSX from 'xlsx'
 import { ClipboardPaste, FileSpreadsheet, Link2, Upload } from 'lucide-react'
@@ -8,10 +8,13 @@ import { cn } from '../../lib/utils'
 import {
   CORE_DEFAULT_LABEL,
   FIELD_TYPES,
+  TITLE_LINK,
   coreLabel,
   guessFieldType,
   newOptionId,
   nextColor,
+  normalizeUrl,
+  looksLikeUrl,
   parseContentType,
   parseLooseDate,
   parseVideoFormat,
@@ -44,23 +47,76 @@ const CORE_HINTS: Record<CoreKey, RegExp> = {
   video_format: /(length|duration|short.?long|video type|video format)/i,
 }
 
-function clean(grid: Grid): Grid {
+/** Trims the grid to the header row + data, and drops empty columns. `links` (same shape) follows along. */
+function clean(grid: Grid, links?: Grid | null): { grid: Grid; links: Grid | null } {
   const rows = grid.map((r) => r.map((c) => (c ?? '').toString().trim()))
   // Drop empty rows and leading blank rows; header = first row with 2+ filled cells.
-  const nonEmpty = rows.filter((r) => r.some((c) => c))
-  const headerIdx = nonEmpty.findIndex((r) => r.filter((c) => c).length >= 2)
-  const body = headerIdx >= 0 ? nonEmpty.slice(headerIdx) : nonEmpty
-  const width = Math.max(0, ...body.map((r) => r.length))
+  const nonEmpty = rows.map((_, i) => i).filter((i) => rows[i].some((c) => c))
+  const headerPos = nonEmpty.findIndex((i) => rows[i].filter((c) => c).length >= 2)
+  const use = headerPos >= 0 ? nonEmpty.slice(headerPos) : nonEmpty
+  const width = Math.max(0, ...use.map((i) => rows[i].length))
   // Drop columns that are empty all the way down.
-  const keep = Array.from({ length: width }, (_, i) => i).filter((i) => body.some((r) => r[i]))
-  return body.map((r) => keep.map((i) => r[i] ?? ''))
+  const keep = Array.from({ length: width }, (_, c) => c).filter((c) => use.some((i) => rows[i][c]))
+  return {
+    grid: use.map((i) => keep.map((c) => rows[i][c] ?? '')),
+    links: links ? use.map((i) => keep.map((c) => (links[i]?.[c] ?? '').trim())) : null,
+  }
 }
 
-function sheetLinkToCsv(link: string) {
+function sheetIdOf(link: string) {
   const m = link.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/)
   if (!m) return null
-  const gid = link.match(/[#&?]gid=(\d+)/)?.[1]
-  return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv${gid ? `&gid=${gid}` : ''}`
+  return { id: m[1], gid: link.match(/[#&?]gid=(\d+)/)?.[1] }
+}
+
+/** Reads a worksheet into text + the hyperlink behind each cell (cell links and =HYPERLINK()). */
+function readSheet(ws: XLSX.WorkSheet): { grid: Grid; links: Grid } {
+  const ref = ws['!ref']
+  if (!ref) return { grid: [], links: [] }
+  const range = XLSX.utils.decode_range(ref)
+  const grid: Grid = []
+  const links: Grid = []
+  for (let r = range.s.r; r <= range.e.r; r++) {
+    const row: string[] = []
+    const lrow: string[] = []
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined
+      row.push(cell ? XLSX.utils.format_cell(cell) : '')
+      let l = cell?.l?.Target ?? ''
+      if (!l && cell?.f) l = cell.f.match(/HYPERLINK\(\s*"([^"]+)"/i)?.[1] ?? ''
+      lrow.push(/^(https?:|www\.)/i.test(l) ? normalizeUrl(l) : '')
+    }
+    grid.push(row)
+    links.push(lrow)
+  }
+  return { grid, links }
+}
+
+/** Google Sheets puts an HTML table on the clipboard; it keeps the links that plain text loses. */
+function readHtmlTable(html: string): { grid: Grid; links: Grid } | null {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const table = doc.querySelector('table')
+  if (!table) return null
+  const grid: Grid = []
+  const links: Grid = []
+  table.querySelectorAll('tr').forEach((tr) => {
+    const row: string[] = []
+    const lrow: string[] = []
+    tr.querySelectorAll('td, th').forEach((td) => {
+      td.querySelectorAll('br').forEach((b) => b.replaceWith('\n'))
+      const href = td.querySelector('a[href]')?.getAttribute('href') ?? ''
+      const span = Math.max(1, Number(td.getAttribute('colspan')) || 1)
+      row.push((td.textContent ?? '').trim())
+      lrow.push(/^(https?:|www\.)/i.test(href) ? normalizeUrl(href) : '')
+      for (let k = 1; k < span; k++) {
+        row.push('')
+        lrow.push('')
+      }
+    })
+    grid.push(row)
+    links.push(lrow)
+  })
+  return grid.length ? { grid, links } : null
 }
 
 
@@ -87,6 +143,9 @@ export function ImportDialog({
   const [pasted, setPasted] = useState('')
   const [link, setLink] = useState('')
   const [grid, setGrid] = useState<Grid | null>(null)
+  const [links, setLinks] = useState<Grid | null>(null)
+  const [htmlPaste, setHtmlPaste] = useState<{ grid: Grid; links: Grid } | null>(null)
+  const justPasted = useRef(false)
   const [workbook, setWorkbook] = useState<XLSX.WorkBook | null>(null)
   const [sheetName, setSheetName] = useState('')
   const [targets, setTargets] = useState<Target[]>([])
@@ -95,6 +154,7 @@ export function ImportDialog({
 
   const reset = () => {
     setGrid(null)
+    setLinks(null)
     setTargets([])
     setErr(null)
     setWorkbook(null)
@@ -102,21 +162,26 @@ export function ImportDialog({
   const close = () => {
     reset()
     setPasted('')
+    setHtmlPaste(null)
     setLink('')
     onClose()
   }
 
   const header = grid?.[0] ?? []
-  const body = useMemo(() => (grid ? grid.slice(1).filter((r) => r.some((c) => c)) : []), [grid])
+  const body = useMemo(() => (grid ? grid.slice(1) : []), [grid])
+  const bodyLinks = useMemo(() => (links ? links.slice(1) : null), [links])
+  const linkCount = (col: number) => (bodyLinks ? bodyLinks.filter((r) => r[col]).length : 0)
 
-  const loadGrid = (g: Grid) => {
-    const c = clean(g)
+  const loadGrid = (g: Grid, l?: Grid | null) => {
+    const { grid: c, links: cl } = clean(g, l)
     if (c.length < 2) {
       setErr('Couldn’t find a header row and at least one row of data.')
       return
     }
     setErr(null)
     setGrid(c)
+    const hasLinks = !!cl && cl.slice(1).some((r) => r.some(Boolean))
+    setLinks(hasLinks ? cl : null)
     // Auto-match each column.
     const used = new Set<string>()
     const t = c[0].map((h, i) => {
@@ -133,20 +198,28 @@ export function ImportDialog({
         }
       }
       const samples = c.slice(1, 60).map((r) => r[i] ?? '')
-      return `new:${guessFieldType(h, samples)}`
+      const guess = guessFieldType(h, samples)
+      // A text column whose cells are mostly links (e.g. "Raw footage" → Drive) keeps the links.
+      if (hasLinks && (guess === 'text' || guess === 'long_text')) {
+        const filled = c.slice(1).filter((r) => r[i]).length
+        const linked = cl!.slice(1).filter((r, j) => c[j + 1][i] && r[i]).length
+        if (filled > 0 && linked / filled >= 0.5) return 'new:url'
+      }
+      return `new:${guess}`
     })
     // If nothing became the title, use the first text-ish new column.
     if (!t.includes('core:title')) {
-      const i = t.findIndex((x) => x === 'new:text' || x === 'new:long_text')
+      let i = t.findIndex((x) => x === 'new:text' || x === 'new:long_text')
+      // Linked titles (text that links to the Drive file) also count.
+      if (i < 0 && hasLinks) i = t.findIndex((x, j) => x === 'new:url' && c.slice(1).some((r) => r[j] && !looksLikeUrl(r[j])))
       if (i >= 0) t[i] = 'core:title'
     }
     setTargets(t)
   }
 
   const fromWorkbook = (wb: XLSX.WorkBook, name: string) => {
-    const ws = wb.Sheets[name]
-    const rows = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1, raw: false, defval: '' })
-    loadGrid(rows as Grid)
+    const { grid: g, links: l } = readSheet(wb.Sheets[name])
+    loadGrid(g, l)
   }
 
   const readFile = async (file: File) => {
@@ -165,6 +238,10 @@ export function ImportDialog({
   }
 
   const readPaste = () => {
+    if (htmlPaste) {
+      loadGrid(htmlPaste.grid, htmlPaste.links)
+      return
+    }
     const text = pasted.replace(/\r/g, '')
     const delim = text.includes('\t') ? '\t' : ','
     const res = Papa.parse<string[]>(text, { delimiter: delim, skipEmptyLines: false })
@@ -172,15 +249,28 @@ export function ImportDialog({
   }
 
   const readLink = async () => {
-    const url = sheetLinkToCsv(link.trim())
-    if (!url) {
+    const sheet = sheetIdOf(link.trim())
+    if (!sheet) {
       setErr('That doesn’t look like a Google Sheets link.')
       return
     }
     setBusy(true)
     setErr(null)
+    // The Excel export keeps the links behind cells; CSV is the fallback.
     try {
-      const res = await fetch(url)
+      const res = await fetch(`https://docs.google.com/spreadsheets/d/${sheet.id}/export?format=xlsx`)
+      if (!res.ok || /text\/html/i.test(res.headers.get('content-type') ?? '')) throw new Error('private')
+      const wb = XLSX.read(await res.arrayBuffer(), { type: 'array' })
+      setWorkbook(wb)
+      setSheetName(wb.SheetNames[0])
+      fromWorkbook(wb, wb.SheetNames[0])
+      setBusy(false)
+      return
+    } catch {
+      // try CSV below
+    }
+    try {
+      const res = await fetch(`https://docs.google.com/spreadsheets/d/${sheet.id}/export?format=csv${sheet.gid ? `&gid=${sheet.gid}` : ''}`)
       const text = await res.text()
       if (!res.ok || /<html/i.test(text.slice(0, 200))) throw new Error('private')
       loadGrid(Papa.parse<string[]>(text).data)
@@ -252,15 +342,20 @@ export function ImportDialog({
     for (const nf of newFields) optionsByCol.set(nf.col, nf.options)
 
     const build = (fieldIdForCol: Map<number, string>) =>
-      body.map((r) => {
+      body.map((r, ri) => {
         const item: Partial<StudioItem> = { values: {} }
         const values: Record<string, unknown> = {}
         targets.forEach((t, col) => {
           const raw = (r[col] ?? '').trim()
+          const href = bodyLinks?.[ri]?.[col] ?? ''
           if (!raw || t === 'skip') return
           if (t.startsWith('core:')) {
             const k = t.slice(5) as CoreKey
-            if (k === 'title') item.title = item.title ? `${item.title} · ${raw}` : raw
+            if (k === 'title') {
+              item.title = item.title ? `${item.title} · ${raw}` : raw
+              const url = href || (looksLikeUrl(raw) ? normalizeUrl(raw) : '')
+              if (url && !values[TITLE_LINK]) values[TITLE_LINK] = url
+            }
             else if (k === 'post_date') item.post_date = parseLooseDate(raw)
             else if (k === 'status') item.status = statusFor(raw)
             else if (k === 'assignee_id') item.assignee_id = personFor(raw)
@@ -308,6 +403,9 @@ export function ImportDialog({
               if (p) values[fieldId] = p
               break
             }
+            case 'url':
+              values[fieldId] = href || normalizeUrl(raw)
+              break
             default:
               values[fieldId] = raw
           }
@@ -413,11 +511,25 @@ export function ImportDialog({
                 autoFocus
                 rows={9}
                 value={pasted}
-                onChange={(e) => setPasted(e.target.value)}
+                onPaste={(e) => {
+                  const html = e.clipboardData.getData('text/html')
+                  const parsed = html ? readHtmlTable(html) : null
+                  setHtmlPaste(parsed && parsed.links.some((r) => r.some(Boolean)) ? parsed : null)
+                  justPasted.current = true
+                }}
+                onChange={(e) => {
+                  // Typing over the pasted cells means the plain text wins.
+                  if (!justPasted.current) setHtmlPaste(null)
+                  justPasted.current = false
+                  setPasted(e.target.value)
+                }}
                 placeholder={'Date\tTopic\tStatus\tHook\n3/14/2026\tBehind the scenes\tPosted\tYou won’t believe…'}
                 className="font-mono text-xs"
               />
             </Field>
+          )}
+          {source === 'paste' && htmlPaste && (
+            <p className="-mt-2 text-xs font-medium text-sky-700">🔗 Links found in the pasted cells. They’ll be kept.</p>
           )}
           {source === 'file' && (
             <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-200 px-6 py-10 text-center hover:border-pine-400 hover:bg-pine-50/40">
@@ -475,8 +587,14 @@ export function ImportDialog({
                   return (
                     <tr key={i} className={cn('border-t border-ink-100', targets[i] === 'skip' && 'opacity-50')}>
                       <td className="px-3 py-2 font-medium text-ink-900">{h || <span className="text-ink-400">Column {i + 1}</span>}</td>
-                      <td className="max-w-[200px] truncate px-3 py-2 text-ink-500" title={example}>
-                        {example}
+                      <td className="max-w-[200px] px-3 py-2 text-ink-500" title={example}>
+                        <span className="block truncate">{example}</span>
+                        {linkCount(i) > 0 && (
+                          <span className="text-[11px] font-medium text-sky-700">
+                            🔗 {linkCount(i)} link{linkCount(i) === 1 ? '' : 's'}
+                            {targets[i] === 'core:title' ? ' · opens from the title' : ''}
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-1.5">
                         <Select
