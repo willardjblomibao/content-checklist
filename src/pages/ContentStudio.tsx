@@ -35,7 +35,7 @@ import {
 } from '../lib/studio'
 import { buildColumns, cellText, getCell, type Column } from '../components/studio/columns'
 import { StudioTable, type SortState } from '../components/studio/StudioTable'
-import { StudioBoardView, StudioCalendar } from '../components/studio/StudioViews'
+import { StudioBoardView, StudioCalendar, StudioList } from '../components/studio/StudioViews'
 import { ItemDrawer } from '../components/studio/ItemDrawer'
 import { FieldDialog, StatusDialog, type FieldDraft } from '../components/studio/FieldDialogs'
 import { ImportDialog } from '../components/studio/ImportDialog'
@@ -296,10 +296,10 @@ export default function ContentStudio() {
         description="Plan every client’s content in one place. Each client’s board has its own columns: add, rename or remove them anytime."
         actions={
           <>
-            <Button variant="secondary" onClick={() => setImportOpen(true)} disabled={!board}>
+            <Button variant="secondary" className="flex-1 sm:flex-none" onClick={() => setImportOpen(true)} disabled={!board}>
               <FileUp className="h-4 w-4" /> Import sheet
             </Button>
-            <Button onClick={() => addItem()} disabled={!board}>
+            <Button className="flex-1 sm:flex-none" onClick={() => addItem()} disabled={!board}>
               <Plus className="h-4 w-4" /> New item
             </Button>
           </>
@@ -307,7 +307,7 @@ export default function ContentStudio() {
       />
 
       {/* Client tabs */}
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-[-4px] sm:px-1">
         {(clients ?? []).map((c) => (
           <button
             key={c.id}
@@ -342,17 +342,19 @@ export default function ContentStudio() {
               value={view}
               onChange={setView}
               ariaLabel="View"
+              className="w-full sm:w-auto [&>button]:flex-1 [&>button]:justify-center sm:[&>button]:flex-none"
               options={[
                 { value: 'table', label: (<><Table2 className="h-4 w-4" /> Table</>) },
                 { value: 'board', label: (<><KanbanSquare className="h-4 w-4" /> Board</>) },
                 { value: 'calendar', label: (<><CalendarDays className="h-4 w-4" /> Calendar</>) },
               ]}
             />
-            <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
+            <div className="relative w-full min-w-0 sm:w-auto sm:min-w-[180px] sm:max-w-xs sm:flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
               <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${clientName || 'board'}…`} className="h-9 pl-9" />
             </div>
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 w-auto" aria-label="Filter by status">
+            <div className="flex w-full gap-2 sm:w-auto">
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 min-w-0 flex-1 sm:w-auto sm:flex-none" aria-label="Filter by status">
               <option value="">All statuses</option>
               {board?.statuses.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -363,13 +365,14 @@ export default function ContentStudio() {
             <button
               onClick={() => setMine((m) => !m)}
               className={cn(
-                'h-9 rounded-lg border px-3 text-sm font-medium transition-colors',
+                'h-9 flex-1 whitespace-nowrap rounded-lg border px-3 text-sm font-medium transition-colors sm:flex-none',
                 mine ? 'border-pine-600 bg-pine-50 text-pine-800' : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
               )}
             >
               Assigned to me
             </button>
-            <div className="ml-auto flex items-center gap-1.5">
+            </div>
+            <div className="grid w-full grid-cols-3 gap-1.5 sm:ml-auto sm:flex sm:w-auto sm:items-center [&>button]:justify-center max-sm:[&>button]:border max-sm:[&>button]:border-ink-200 max-sm:[&>button]:bg-white">
               <Button variant="ghost" size="sm" onClick={() => setStatusOpen(true)} disabled={!board}>
                 <ListChecks className="h-4 w-4" /> Statuses
               </Button>
@@ -498,6 +501,11 @@ export default function ContentStudio() {
               />
             </Card>
           ) : view === 'table' ? (
+            <>
+            <div className="md:hidden">
+              <StudioList items={visible} board={board} team={team} onOpen={(i) => setOpenId(i.id)} onAdd={() => addItem(statusFilter ? { status: statusFilter } : {})} />
+            </div>
+            <div className="hidden md:block">
             <StudioTable
               columns={columns}
               items={visible}
@@ -520,6 +528,8 @@ export default function ContentStudio() {
                 add: () => setFieldDialog({ col: null }),
               }}
             />
+            </div>
+            </>
           ) : view === 'board' ? (
             <StudioBoardView
               items={visible}
