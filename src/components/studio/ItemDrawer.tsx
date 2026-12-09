@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, Link2, Trash2, X } from 'lucide-react'
+import { Copy, Link2, RefreshCw, Trash2, X } from 'lucide-react'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { normalizeUrl, titleLinkOf, type StudioBoard, type StudioItem, type TeamMember } from '../../lib/studio'
 import { Button } from '../ui/primitives'
 import { CellEditor, LinkPill } from './Cells'
+import { SHEET_KEY } from '../../lib/sheetSync'
 import { getCell, type Column } from './columns'
 
 /** Side panel with every field of one item as a full form. */
@@ -61,7 +62,17 @@ export function ItemDrawer({
               <CellEditor col={title} value={item.title} onChange={(v) => onCell(item, title, v)} board={board} team={team} platforms={platforms} />
             </div>
           )}
-          <TitleLinkField key={item.id} item={item} onSave={(url) => onTitleLink(item, url)} />
+          {typeof item.values?.[SHEET_KEY] === 'string' ? (
+            <div className="space-y-2">
+              {titleLinkOf(item) && <LinkPill url={titleLinkOf(item)!} className="px-2.5 py-1.5 text-xs" />}
+              <p className="flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                <RefreshCw className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                From the Google Sheet. Edit the sheet’s columns (and the title’s link) in the sheet: changes there replace edits made here.
+              </p>
+            </div>
+          ) : (
+            <TitleLinkField key={item.id} item={item} onSave={(url) => onTitleLink(item, url)} />
+          )}
           {rest.map((c) => (
             <div key={c.key} className="space-y-1.5">
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">{c.label}</p>
