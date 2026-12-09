@@ -8,6 +8,7 @@ import {
   FileUp,
   KanbanSquare,
   ListChecks,
+  RefreshCw,
   Plus,
   Search,
   Table2,
@@ -41,6 +42,8 @@ import { StudioBoardView, StudioCalendar, StudioList } from '../components/studi
 import { ItemDrawer } from '../components/studio/ItemDrawer'
 import { FieldDialog, StatusDialog, type FieldDraft } from '../components/studio/FieldDialogs'
 import { ImportDialog } from '../components/studio/ImportDialog'
+import { SheetSyncDialog } from '../components/studio/SheetSyncDialog'
+import { useSheetSync } from '../hooks/useSheetSync'
 import { Chip, Popover } from '../components/studio/Cells'
 
 type View = 'table' | 'board' | 'calendar'
@@ -109,6 +112,11 @@ export default function ContentStudio() {
   const studio = useStudio(clientId)
   const team = useTeam()
   const { board, fields, items } = studio
+  const sheet = useSheetSync(clientId, studio, team, (r) => {
+    const parts = [r.added && `${r.added} added`, r.changed && `${r.changed} changed`, r.removed && `${r.removed} removed`].filter(Boolean)
+    toast(`Updated from Google Sheet: ${parts.join(', ')}`, 'info')
+  })
+  const sheetConnected = !!sheet.link?.snapshot && !!sheet.link.mapping
 
   const [view, setViewState] = useState<View>(() => (safeGet(LAST_VIEW) as View) || 'table')
   const setView = (v: View) => {
@@ -126,6 +134,7 @@ export default function ContentStudio() {
   const [confirmBulk, setConfirmBulk] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [colsMenu, setColsMenu] = useState(false)
   const colsBtn = useRef<HTMLButtonElement>(null)
 
@@ -303,13 +312,16 @@ export default function ContentStudio() {
     <div className="space-y-5">
       <PageHeader
         title="Content Studio"
-        description="Plan every client’s content in one place. Each client’s board has its own columns: add, rename or remove them anytime."
+        description="Plan every client’s content in one place, or keep it in step with their Google Sheet."
         actions={
           <>
-            <Button variant="secondary" className="flex-1 sm:flex-none" onClick={() => setImportOpen(true)} disabled={!board}>
-              <FileUp className="h-4 w-4" /> Import sheet
+            <Button variant="secondary" className="flex-1 whitespace-nowrap px-3 sm:flex-none sm:px-4" onClick={() => setSheetOpen(true)} disabled={!board}>
+              {sheetConnected ? <span className="h-2 w-2 rounded-full bg-pine-500" /> : <RefreshCw className="h-4 w-4" />} Google Sheet
             </Button>
-            <Button className="flex-1 sm:flex-none" onClick={() => addItem()} disabled={!board}>
+            <Button variant="secondary" className="flex-1 whitespace-nowrap px-3 sm:flex-none sm:px-4" onClick={() => setImportOpen(true)} disabled={!board}>
+              <FileUp className="h-4 w-4" /> Import
+            </Button>
+            <Button className="flex-1 whitespace-nowrap px-3 sm:flex-none sm:px-4" onClick={() => addItem()} disabled={!board}>
               <Plus className="h-4 w-4" /> New item
             </Button>
           </>
@@ -332,6 +344,33 @@ export default function ContentStudio() {
         ))}
         {!clients && [0, 1, 2].map((i) => <Skeleton key={i} className="h-8 w-24 rounded-full" />)}
       </div>
+
+      {sheet.link && !studio.needsMigration && (
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          className={cn(
+            'flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm',
+            sheetConnected ? 'border-pine-200 bg-pine-50/70 text-pine-900' : 'border-amber-200 bg-amber-50 text-amber-900'
+          )}
+        >
+          {sheet.syncing ? (
+            <RefreshCw className="h-4 w-4 shrink-0 animate-spin" />
+          ) : (
+            <span className={cn('h-2 w-2 shrink-0 rounded-full', sheetConnected ? 'bg-pine-500' : 'bg-amber-500')} />
+          )}
+          <span className="min-w-0 flex-1 truncate">
+            {!sheet.link.snapshot
+              ? 'Google Sheet: waiting for the sheet. Paste the code in Apps Script and run setup.'
+              : !sheet.link.mapping
+                ? 'Google Sheet connected. Match its columns to finish.'
+                : sheet.lastResult?.problem
+                  ? `Google Sheet: ${sheet.lastResult.problem}`
+                  : `Synced with Google Sheet${sheet.link.snapshot.tab ? ` · ${sheet.link.snapshot.tab}` : ''} · edit those columns in the sheet`}
+          </span>
+          <span className="shrink-0 font-semibold underline-offset-2 hover:underline">{sheetConnected ? 'Manage' : 'Finish'}</span>
+        </button>
+      )}
 
       {studio.needsMigration ? (
         <Card className="p-6">
@@ -639,14 +678,24 @@ export default function ContentStudio() {
         />
       )}
 
+      <SheetSyncDialog
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        sync={sheet}
+        studio={studio}
+        team={team}
+        clientName={clientName}
+      />
+
       <ImportDialog
         open={importOpen}
         onClose={() => setImportOpen(false)}
         board={board}
         fields={fields}
         team={team}
-        onImport={async ({ newFields, build, newStatuses }) => {
+        onImport={async ({ newFields, build, newStatuses, grownFields }) => {
           if (newStatuses.length && board) await studio.saveBoard({ statuses: [...board.statuses, ...newStatuses] })
+          for (const g of grownFields) await studio.updateField(g.id, { options: g.options })
           const created = await studio.addFields(newFields.map((f) => ({ name: f.name.slice(0, 60), type: f.type, options: f.options })))
           if (newFields.length && created.length !== newFields.length) return { inserted: 0, error: 'Couldn’t create the new columns.' }
           const map = new Map<number, string>()

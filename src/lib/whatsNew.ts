@@ -1,7 +1,7 @@
 // Bump this whenever you add a new batch of items below — that's what
 // makes the popup show up again for everyone, exactly once, until they
 // dismiss it. Old version strings are harmless to leave in git history.
-export const WHATS_NEW_VERSION = '2026-12-partnerlee-2.3'
+export const WHATS_NEW_VERSION = '2026-12-partnerlee-2.4'
 
 export interface WhatsNewItem {
   title: string
@@ -9,6 +9,11 @@ export interface WhatsNewItem {
 }
 
 export const WHATS_NEW_ITEMS: WhatsNewItem[] = [
+  {
+    title: '🔄 Live Google Sheet sync',
+    description:
+      'Connect a client\'s Google Sheet once (Content Studio → Google Sheet) and their board updates by itself whenever the sheet changes: new rows, edits, deleted rows, and the Drive link behind each title, which shows as a tap-to-open pill. Works with private sheets.',
+  },
   {
     title: '🗂️ Content Studio',
     description:

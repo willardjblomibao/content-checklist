@@ -136,6 +136,20 @@ Each client gets its own board:
   the link"). Each sheet column is matched to an existing column or becomes a
   new one, and statuses and people are matched by name. **Export** downloads
   the board as Excel.
+- **Google Sheet sync (live).** Run `supabase/migrations/013_studio_sheet_sync.sql`
+  after 012. Then on a client's board click **Google Sheet → Connect**, copy
+  the code it shows, and in that client's sheet open **Extensions → Apps
+  Script**, paste it, press Save, pick `setup` and press **Run** (allow access;
+  if Google says the app isn't verified, choose Advanced → Go to …, since it's
+  your own script). The app then asks where each sheet column goes, once.
+  From then on, every edit in the sheet (new rows, changed cells, deleted rows,
+  and the link behind each title) updates the board within seconds while
+  someone has Content Studio open, or the next time anyone opens it. The sheet
+  stays the main copy for the matched columns; items and columns added in the
+  app are left alone. Rows are matched by the title's link (or the title if
+  it has no link), so items imported earlier are picked up instead of
+  duplicated. Works with private sheets. The sheet also re-sends every 5
+  minutes as a safety net.
 - **Who can edit:** every active account (admins and assistants) can view and
   edit every client's board, including the columns and statuses. Clients'
   share links don't include Content Studio. Changes appear live for everyone.
