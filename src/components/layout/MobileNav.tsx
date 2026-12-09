@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Home, History, TrendingUp, Menu, Plus, X, LogOut } from 'lucide-react'
+import { Home, LayoutGrid, TrendingUp, Menu, Plus, X, LogOut } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { cn } from '../../lib/utils'
-import { navGroups, settingsNav } from './nav'
+import { mainNav, navGroups, settingsNav } from './nav'
 import { NavRow } from './Sidebar'
 
 function Tab({ to, label, icon: Icon, end, activeOverride }: { to: string; label: string; icon: typeof Home; end?: boolean; activeOverride?: boolean }) {
@@ -42,7 +42,7 @@ export function MobileNav() {
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-ink-100 flex items-end px-2 pt-1.5 pb-[max(10px,env(safe-area-inset-bottom))]"
       >
         <Tab to="/" label="Home" icon={Home} end />
-        <Tab to="/history" label="History" icon={History} />
+        <Tab to="/studio" label="Studio" icon={LayoutGrid} />
         <div className="flex-1 flex justify-center">
           <Link
             to="/daily-log"
@@ -73,6 +73,11 @@ export function MobileNav() {
               <button type="button" onClick={close} aria-label="Close menu" className="p-1.5 rounded-lg hover:bg-ink-100">
                 <X className="h-5 w-5" />
               </button>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              {mainNav.filter((i) => i.to !== '/').map((item) => (
+                <NavRow key={item.to} item={item} onNavigate={close} />
+              ))}
             </div>
             {navGroups(isAdmin).map((g) => (
               <div key={g.id} className="mt-3">
