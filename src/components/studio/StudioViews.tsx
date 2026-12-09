@@ -33,12 +33,14 @@ function ItemCard({
   team,
   onOpen,
   compact,
+  showStatus,
 }: {
   item: StudioItem
   board: StudioBoard | null
   team: TeamMember[]
   onOpen: () => void
   compact?: boolean
+  showStatus?: boolean
 }) {
   const st = statusOf(board, item.status)
   const who = team.find((m) => m.id === item.assignee_id)?.full_name
@@ -66,6 +68,7 @@ function ItemCard({
         <>
           <p className="line-clamp-2 text-sm font-semibold text-ink-900">{item.title || <span className="text-ink-400">Untitled</span>}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500">
+            {showStatus && <Chip color={st.color}>{st.label}</Chip>}
             {item.post_date && <span className="font-medium text-ink-700">{format(parseISO(item.post_date), 'MMM d')}</span>}
             {item.platform && <span className="rounded bg-ink-100 px-1.5 py-0.5 font-medium text-ink-700">{item.platform}</span>}
             {Icon && (
@@ -86,6 +89,36 @@ function ItemCard({
         </>
       )}
     </button>
+  )
+}
+
+/** Phone layout for the Table view: one card per item, tap to open. */
+export function StudioList({
+  items,
+  board,
+  team,
+  onOpen,
+  onAdd,
+}: {
+  items: StudioItem[]
+  board: StudioBoard | null
+  team: TeamMember[]
+  onOpen: (item: StudioItem) => void
+  onAdd: () => void
+}) {
+  return (
+    <div className="space-y-2">
+      {items.map((it) => (
+        <ItemCard key={it.id} item={it} board={board} team={team} onOpen={() => onOpen(it)} showStatus />
+      ))}
+      <button
+        type="button"
+        onClick={onAdd}
+        className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-ink-300 py-3 text-sm font-medium text-ink-600 active:bg-ink-50"
+      >
+        <Plus className="h-4 w-4" /> New item
+      </button>
+    </div>
   )
 }
 
@@ -112,7 +145,7 @@ export function StudioBoardView({
   const columns = [...statuses, ...(orphans.length ? [{ id: '__other', label: 'Other status', color: 'slate' as const, done: false }] : [])]
 
   return (
-    <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-3">
+    <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:mx-[-4px] sm:snap-none sm:px-1">
       {columns.map((s) => {
         const list = s.id === '__other' ? orphans : items.filter((i) => i.status === s.id)
         return (
@@ -132,7 +165,7 @@ export function StudioBoardView({
               if (it && s.id !== '__other' && it.status !== s.id) onMove(it, s.id)
             }}
             className={cn(
-              'flex w-[272px] shrink-0 flex-col rounded-xl border bg-ink-50/70 transition-colors',
+              'flex w-[82vw] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border bg-ink-50/70 transition-colors sm:w-[272px]',
               over === s.id ? 'border-pine-400 bg-pine-50/70' : 'border-ink-100'
             )}
           >
@@ -181,6 +214,7 @@ export function StudioCalendar({
 }) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
   const [over, setOver] = useState<string | null>(null)
+  const [picked, setPicked] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(month))
     const end = endOfWeek(endOfMonth(month))
@@ -202,7 +236,7 @@ export function StudioCalendar({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => setMonth((m) => addMonths(m, -1))}
           className="rounded-lg border border-ink-200 bg-white p-1.5 text-ink-600 hover:bg-ink-50"
@@ -210,7 +244,7 @@ export function StudioCalendar({
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <h3 className="min-w-[150px] text-center text-base font-semibold text-ink-900">{format(month, 'MMMM yyyy')}</h3>
+        <h3 className="min-w-[140px] flex-1 text-center sm:flex-none text-base font-semibold text-ink-900">{format(month, 'MMMM yyyy')}</h3>
         <button
           onClick={() => setMonth((m) => addMonths(m, 1))}
           className="rounded-lg border border-ink-200 bg-white p-1.5 text-ink-600 hover:bg-ink-50"
@@ -218,12 +252,71 @@ export function StudioCalendar({
         >
           <ChevronRight className="h-4 w-4" />
         </button>
-        <button onClick={() => setMonth(startOfMonth(new Date()))} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-pine-700 hover:bg-pine-50">
+        <button
+          onClick={() => {
+            setMonth(startOfMonth(new Date()))
+            setPicked(format(new Date(), 'yyyy-MM-dd'))
+          }}
+          className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-pine-700 hover:bg-pine-50">
           Today
         </button>
-        {undated.length > 0 && <span className="ml-auto text-xs text-ink-500">{undated.length} without a date (see Table)</span>}
+        {undated.length > 0 && <span className="w-full text-xs text-ink-500 sm:ml-auto sm:w-auto">{undated.length} without a date (see Table)</span>}
       </div>
-      <div className="overflow-x-auto">
+      {/* Phones: compact month with dots, and the picked day's items below */}
+      <div className="md:hidden">
+        <div className="grid grid-cols-7 overflow-hidden rounded-xl border border-ink-200 bg-white">
+          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+            <div key={i} className="border-b border-ink-100 bg-ink-50 py-1.5 text-center text-[11px] font-semibold text-ink-500">
+              {d}
+            </div>
+          ))}
+          {days.map((d) => {
+            const key = format(d, 'yyyy-MM-dd')
+            const list = byDay.get(key) ?? []
+            const inMonth = isSameMonth(d, month)
+            const active = key === picked
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setPicked(key)}
+                className={cn('flex h-[52px] flex-col items-center justify-start gap-1 pt-1.5', !inMonth && 'bg-ink-50/60')}
+                aria-label={`${format(d, 'MMM d')}, ${list.length} item${list.length === 1 ? '' : 's'}`}
+              >
+                <span
+                  className={cn(
+                    'flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
+                    active ? 'bg-pine-600 text-white' : isToday(d) ? 'text-pine-700 ring-1 ring-pine-300' : inMonth ? 'text-ink-700' : 'text-ink-300'
+                  )}
+                >
+                  {format(d, 'd')}
+                </span>
+                <span className="flex h-1.5 gap-0.5">
+                  {list.slice(0, 3).map((it) => (
+                    <span key={it.id} className={cn('h-1.5 w-1.5 rounded-full', DOT_CLASS[statusOf(board, it.status).color])} />
+                  ))}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="mt-3 space-y-2">
+          <p className="text-sm font-semibold text-ink-800">{format(parseISO(picked), 'EEEE, MMM d')}</p>
+          {(byDay.get(picked) ?? []).map((it) => (
+            <ItemCard key={it.id} item={it} board={board} team={team} onOpen={() => onOpen(it)} showStatus />
+          ))}
+          {(byDay.get(picked) ?? []).length === 0 && <p className="text-sm text-ink-500">Nothing planned for this day.</p>}
+          <button
+            type="button"
+            onClick={() => onAdd(picked)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-ink-300 py-3 text-sm font-medium text-ink-600 active:bg-ink-50"
+          >
+            <Plus className="h-4 w-4" /> Add on {format(parseISO(picked), 'MMM d')}
+          </button>
+        </div>
+      </div>
+
+      <div className="hidden overflow-x-auto md:block">
         <div className="grid min-w-[720px] grid-cols-7 overflow-hidden rounded-xl border border-ink-200 bg-ink-200 gap-px">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
             <div key={d} className="bg-ink-50 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-500">
