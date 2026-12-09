@@ -1,7 +1,7 @@
 // Bump this whenever you add a new batch of items below — that's what
 // makes the popup show up again for everyone, exactly once, until they
 // dismiss it. Old version strings are harmless to leave in git history.
-export const WHATS_NEW_VERSION = '2026-12-partnerlee-2.2'
+export const WHATS_NEW_VERSION = '2026-12-partnerlee-2.3'
 
 export interface WhatsNewItem {
   title: string
@@ -9,6 +9,11 @@ export interface WhatsNewItem {
 }
 
 export const WHATS_NEW_ITEMS: WhatsNewItem[] = [
+  {
+    title: '🗂️ Content Studio',
+    description:
+      'Plan every client\'s content right here instead of separate Google Sheets. Each client gets its own board: add, rename or remove columns (text, dropdowns, dates, people, links, checkboxes…), rename statuses, and switch between Table, Board and Calendar views. Bring an existing sheet in with Import sheet — paste it, upload the file or drop the link. Everyone with an account can edit, and changes show up live for the whole team.',
+  },
   {
     title: '🎉 Celebrations',
     description:

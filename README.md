@@ -14,6 +14,7 @@ replaces the "Content Assistant Checklist" spreadsheet with a real internal tool
 - Client management (active/inactive; inactive clients drop out of the logging dropdown but stay on old records)
 - Reports: production by assistant / client / content type, completed vs in-progress, production over time, CSV export
 - CSV import mapped to your existing spreadsheet columns
+- Content Studio: a content plan per client with your own columns and statuses, Table / Board / Calendar views, Google Sheet import and Excel export
 - Toasts, confirm-before-delete dialogs, empty states, loading states, responsive layout (desktop sidebar / mobile menu)
 
 ## What you'll need to do yourself
@@ -110,6 +111,34 @@ green production widgets. Assistants see *Your Other Work* (their entries in the
 selected range, with client tag and what they worked on). Admins see *Team Other
 Work* (entries per assistant plus recent entries with names) and an extra
 "Other Work" column in the Individual Performance table.
+
+## Content Studio (content planning per client)
+
+Run `supabase/migrations/012_content_studio.sql` after 011. Until it's run, the
+Content Studio page shows a card asking for it; nothing else is affected.
+
+Content Studio replaces the per-client Google Sheets used for content planning.
+Each client gets its own board:
+
+- **Columns you choose.** Every board starts with Title, Post date, Status,
+  Assigned to, Platform, Type and Video length. Add your own columns (text, long
+  text, number, date, dropdown, tags, checkbox, link, person) from the "+" at the
+  end of the table header. Rename, reorder, hide or delete them from each
+  column's menu. Built-in columns (except Title and Status) can be renamed or
+  hidden too.
+- **Your own statuses.** "Statuses" lets you rename, recolor, reorder, add or
+  remove statuses and mark which ones count as done.
+- **Three views.** Table (edit in place), Board (drag cards between statuses)
+  and Calendar (drag to change the post date). Clicking an item opens all of its
+  fields in a side panel.
+- **Import sheet.** Paste rows straight from Google Sheets, upload an .xlsx/.csv
+  file, or paste a Google Sheet link (the sheet must be shared as "Anyone with
+  the link"). Each sheet column is matched to an existing column or becomes a
+  new one, and statuses and people are matched by name. **Export** downloads
+  the board as Excel.
+- **Who can edit:** every active account (admins and assistants) can view and
+  edit every client's board, including the columns and statuses. Clients'
+  share links don't include Content Studio. Changes appear live for everyone.
 
 ## Client view-only report links
 
