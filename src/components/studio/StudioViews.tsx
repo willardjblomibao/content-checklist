@@ -238,7 +238,7 @@ export function StudioCalendar({
 }) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
   const [over, setOver] = useState<string | null>(null)
-  const [picked, setPicked] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const [picked, setPicked] = useState<string | null>(null)
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(month))
     const end = endOfWeek(endOfMonth(month))
@@ -286,7 +286,7 @@ export function StudioCalendar({
         </button>
         {undated.length > 0 && <span className="w-full text-xs text-ink-500 sm:ml-auto sm:w-auto">{undated.length} without a date (see Table)</span>}
       </div>
-      {/* Phones: compact month with dots, and the picked day's items below */}
+      {/* Phones: small month on top, and every scheduled item of the month listed by day below */}
       <div className="md:hidden">
         <div className="grid grid-cols-7 overflow-hidden rounded-xl border border-ink-200 bg-white">
           {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
@@ -298,45 +298,75 @@ export function StudioCalendar({
             const key = format(d, 'yyyy-MM-dd')
             const list = byDay.get(key) ?? []
             const inMonth = isSameMonth(d, month)
-            const active = key === picked
             return (
               <button
                 key={key}
                 type="button"
-                onClick={() => setPicked(key)}
-                className={cn('flex h-[52px] flex-col items-center justify-start gap-1 pt-1.5', !inMonth && 'bg-ink-50/60')}
+                onClick={() => {
+                  setPicked(key)
+                  requestAnimationFrame(() => document.getElementById(`cal-day-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+                }}
+                className={cn('flex h-[50px] flex-col items-center justify-start gap-0.5 pt-1.5', !inMonth && 'bg-ink-50/60')}
                 aria-label={`${format(d, 'MMM d')}, ${list.length} item${list.length === 1 ? '' : 's'}`}
               >
                 <span
                   className={cn(
                     'flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
-                    active ? 'bg-pine-600 text-white' : isToday(d) ? 'text-pine-700 ring-1 ring-pine-300' : inMonth ? 'text-ink-700' : 'text-ink-300'
+                    isToday(d) ? 'bg-pine-600 text-white' : inMonth ? 'text-ink-700' : 'text-ink-300'
                   )}
                 >
                   {format(d, 'd')}
                 </span>
-                <span className="flex h-1.5 gap-0.5">
-                  {list.slice(0, 3).map((it) => (
-                    <span key={it.id} className={cn('h-1.5 w-1.5 rounded-full', DOT_CLASS[statusOf(board, it.status).color])} />
-                  ))}
-                </span>
+                {list.length > 0 && (
+                  <span className={cn('rounded-full px-1.5 text-[10px] font-bold leading-4', inMonth ? 'bg-pine-100 text-pine-800' : 'bg-ink-100 text-ink-400')}>
+                    {list.length}
+                  </span>
+                )}
               </button>
             )
           })}
         </div>
-        <div className="mt-3 space-y-2">
-          <p className="text-sm font-semibold text-ink-800">{format(parseISO(picked), 'EEEE, MMM d')}</p>
-          {(byDay.get(picked) ?? []).map((it) => (
-            <ItemCard key={it.id} item={it} board={board} team={team} onOpen={() => onOpen(it)} showStatus />
-          ))}
-          {(byDay.get(picked) ?? []).length === 0 && <p className="text-sm text-ink-500">Nothing planned for this day.</p>}
-          <button
-            type="button"
-            onClick={() => onAdd(picked)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-ink-300 py-3 text-sm font-medium text-ink-600 active:bg-ink-50"
-          >
-            <Plus className="h-4 w-4" /> Add on {format(parseISO(picked), 'MMM d')}
-          </button>
+
+        <div className="mt-4 space-y-4">
+          {(() => {
+            const monthDays = days.filter((d) => isSameMonth(d, month)).map((d) => format(d, 'yyyy-MM-dd'))
+            const shown = monthDays.filter((k) => (byDay.get(k)?.length ?? 0) > 0 || k === picked)
+            if (shown.length === 0)
+              return (
+                <div className="rounded-xl border border-dashed border-ink-300 px-4 py-6 text-center text-sm text-ink-500">
+                  Nothing scheduled in {format(month, 'MMMM')}. Tap a day above to add something.
+                </div>
+              )
+            return shown.map((k) => {
+              const list = byDay.get(k) ?? []
+              const d = parseISO(k)
+              return (
+                <section key={k} id={`cal-day-${k}`} className="scroll-mt-20">
+                  <div className="mb-2 flex items-center gap-2">
+                    <h4 className={cn('text-sm font-semibold', isToday(d) ? 'text-pine-700' : 'text-ink-800')}>
+                      {isToday(d) ? 'Today · ' : ''}
+                      {format(d, 'EEE, MMM d')}
+                    </h4>
+                    <span className="text-xs text-ink-400">{list.length || ''}</span>
+                    <button
+                      type="button"
+                      onClick={() => onAdd(k)}
+                      className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-pine-700 active:bg-pine-50"
+                      aria-label={`Add item on ${format(d, 'MMM d')}`}
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {list.map((it) => (
+                      <ItemCard key={it.id} item={it} board={board} team={team} onOpen={() => onOpen(it)} showStatus />
+                    ))}
+                    {list.length === 0 && <p className="rounded-lg bg-ink-50 px-3 py-2.5 text-sm text-ink-500">Nothing planned for this day yet.</p>}
+                  </div>
+                </section>
+              )
+            })
+          })()}
         </div>
       </div>
 
