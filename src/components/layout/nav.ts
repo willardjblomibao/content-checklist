@@ -13,6 +13,7 @@ import {
   Building2,
   BarChart3,
   Settings,
+  LayoutGrid,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -34,6 +35,7 @@ export interface NavGroup {
 /** Top of the sidebar, always visible. "Log today's work" is its own button above these. */
 export const mainNav: NavItem[] = [
   { to: '/', label: 'Home', icon: Home, end: true },
+  { to: '/studio', label: 'Content Studio', icon: LayoutGrid },
   { to: '/history', label: 'History', icon: History },
 ]
 

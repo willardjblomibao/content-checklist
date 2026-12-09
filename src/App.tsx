@@ -22,6 +22,7 @@ import GrowthReports from './pages/growth/GrowthReports'
 import ContentCorrelation from './pages/growth/ContentCorrelation'
 import PlatformComparison from './pages/growth/PlatformComparison'
 import ClientReport from './pages/ClientReport'
+import ContentStudio from './pages/ContentStudio'
 
 function RoleDashboard() {
   const { isAdmin, loading } = useAuth()
@@ -45,6 +46,7 @@ function AppRoutes() {
         <Route path="/" element={<RoleDashboard />} />
         <Route path="/daily-log" element={<DailyLog />} />
         <Route path="/history" element={<History />} />
+        <Route path="/studio" element={<ContentStudio />} />
         <Route path="/growth" element={<GrowthDashboard />} />
         <Route path="/growth/input" element={<GrowthInput />} />
         <Route path="/growth/monthly" element={<GrowthMonthly />} />
