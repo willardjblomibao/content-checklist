@@ -14,6 +14,7 @@ import {
   Table2,
   Trash2,
   X,
+  CheckSquare,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { cn } from '../lib/utils'
@@ -44,6 +45,7 @@ import { FieldDialog, StatusDialog, type FieldDraft } from '../components/studio
 import { ImportDialog } from '../components/studio/ImportDialog'
 import { SheetSyncDialog } from '../components/studio/SheetSyncDialog'
 import { useSheetSync } from '../hooks/useSheetSync'
+import { SHEET_KEY } from '../lib/sheetSync'
 import { Chip, Popover } from '../components/studio/Cells'
 
 type View = 'table' | 'board' | 'calendar'
@@ -128,6 +130,10 @@ export default function ContentStudio() {
   const [mine, setMine] = useState(false)
   const [sort, setSort] = useState<SortState>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const fromSheetSelected = useMemo(
+    () => studio.items.filter((i) => selected.has(i.id) && i.values?.[SHEET_KEY]).length,
+    [studio.items, selected]
+  )
   const [openId, setOpenId] = useState<string | null>(null)
   const [fieldDialog, setFieldDialog] = useState<{ col: Column | null } | null>(null)
   const [deleteCol, setDeleteCol] = useState<Column | null>(null)
@@ -471,6 +477,11 @@ export default function ContentStudio() {
             {selected.size > 0 ? (
               <div className="flex flex-wrap items-center gap-2 rounded-lg bg-pine-50 px-3 py-1.5 text-pine-900">
                 <b>{selected.size} selected</b>
+                {selected.size < visible.length && (
+                  <button onClick={() => setSelected(new Set(visible.map((i) => i.id)))} className="font-medium text-pine-700 underline-offset-2 hover:underline">
+                    Select all {visible.length}
+                  </button>
+                )}
                 <Select
                   value=""
                   onChange={(e) => {
@@ -489,7 +500,7 @@ export default function ContentStudio() {
                   ))}
                 </Select>
                 <Button size="sm" variant="ghost" className="text-clay-600 hover:bg-clay-50" onClick={() => setConfirmBulk(true)}>
-                  <Trash2 className="h-4 w-4" /> Delete
+                  <Trash2 className="h-4 w-4" /> {selected.size === items.length ? 'Delete all' : 'Delete'}
                 </Button>
                 <button onClick={() => setSelected(new Set())} className="rounded p-1 hover:bg-pine-100" aria-label="Clear selection">
                   <X className="h-4 w-4" />
@@ -505,6 +516,17 @@ export default function ContentStudio() {
                   <span>
                     <b className="text-ink-800">{doneCount}</b> done
                   </span>
+                  {visible.length > 0 && (
+                    <>
+                      <span>·</span>
+                      <button
+                        className="inline-flex items-center gap-1 font-medium text-pine-700 hover:underline"
+                        onClick={() => setSelected(new Set(visible.map((i) => i.id)))}
+                      >
+                        <CheckSquare className="h-3.5 w-3.5" /> Select all
+                      </button>
+                    </>
+                  )}
                   {(query || statusFilter || mine) && (
                     <>
                       <span>·</span>
@@ -552,7 +574,7 @@ export default function ContentStudio() {
           ) : view === 'table' ? (
             <>
             <div className="md:hidden">
-              <StudioList items={visible} board={board} team={team} onOpen={(i) => setOpenId(i.id)} onAdd={() => addItem(statusFilter ? { status: statusFilter } : {})} />
+              <StudioList items={visible} board={board} team={team} selected={selected} onSelect={setSelected} onOpen={(i) => setOpenId(i.id)} onAdd={() => addItem(statusFilter ? { status: statusFilter } : {})} />
             </div>
             <div className="hidden md:block">
             <StudioTable
@@ -658,8 +680,12 @@ export default function ContentStudio() {
       <ConfirmDialog
         open={confirmBulk}
         onClose={() => setConfirmBulk(false)}
-        title={`Delete ${selected.size} item${selected.size === 1 ? '' : 's'}?`}
-        description="They’re removed for everyone. This can’t be undone."
+        title={selected.size === items.length && items.length > 1 ? `Delete all ${selected.size} items?` : `Delete ${selected.size} item${selected.size === 1 ? '' : 's'}?`}
+        description={
+          sheetConnected && fromSheetSelected > 0
+            ? `They’re removed for everyone. ${fromSheetSelected} of them came from the Google Sheet and will come back on the next sync. To remove those for good, delete the rows in the sheet (or Stop syncing first). The Google Sheet itself is not changed.`
+            : 'They’re removed for everyone. This can’t be undone.'
+        }
         confirmLabel="Delete"
         onConfirm={async () => {
           await studio.deleteItems([...selected])
