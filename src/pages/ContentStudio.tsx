@@ -477,9 +477,12 @@ export default function ContentStudio() {
             {selected.size > 0 ? (
               <div className="flex flex-wrap items-center gap-2 rounded-lg bg-pine-50 px-3 py-1.5 text-pine-900">
                 <b>{selected.size} selected</b>
-                {selected.size < visible.length && (
-                  <button onClick={() => setSelected(new Set(visible.map((i) => i.id)))} className="font-medium text-pine-700 underline-offset-2 hover:underline">
-                    Select all {visible.length}
+                {[...selected].some((id) => !visible.some((v) => v.id === id)) && (
+                  <span className="text-xs text-pine-700">(includes items hidden by filters)</span>
+                )}
+                {selected.size < items.length && (
+                  <button onClick={() => setSelected(new Set(items.map((i) => i.id)))} className="font-medium text-pine-700 underline-offset-2 hover:underline">
+                    Select all {items.length} of {clientName}
                   </button>
                 )}
                 <Select
@@ -516,14 +519,15 @@ export default function ContentStudio() {
                   <span>
                     <b className="text-ink-800">{doneCount}</b> done
                   </span>
-                  {visible.length > 0 && (
+                  {items.length > 0 && (
                     <>
                       <span>·</span>
                       <button
                         className="inline-flex items-center gap-1 font-medium text-pine-700 hover:underline"
-                        onClick={() => setSelected(new Set(visible.map((i) => i.id)))}
+                        onClick={() => setSelected(new Set(items.map((i) => i.id)))}
+                        title="Selects every item of this client, even ones hidden by search or filters"
                       >
-                        <CheckSquare className="h-3.5 w-3.5" /> Select all
+                        <CheckSquare className="h-3.5 w-3.5" /> Select all {items.length}
                       </button>
                     </>
                   )}
