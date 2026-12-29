@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, ChevronLeft, ChevronRight, ExternalLink, Film, Images, Type, User } from 'lucide-react'
+import { Plus, Check, ChevronLeft, ChevronRight, ExternalLink, Film, Images, Type, User } from 'lucide-react'
 import {
   addDays,
   addMonths,
@@ -121,20 +121,58 @@ export function StudioList({
   items,
   board,
   team,
+  selected,
+  onSelect,
   onOpen,
   onAdd,
 }: {
   items: StudioItem[]
   board: StudioBoard | null
   team: TeamMember[]
+  selected?: Set<string>
+  onSelect?: (ids: Set<string>) => void
   onOpen: (item: StudioItem) => void
   onAdd: () => void
 }) {
+  // Once anything is selected, a tap toggles the card instead of opening it.
+  const selecting = !!selected && selected.size > 0
+  const toggle = (id: string) => {
+    if (!selected || !onSelect) return
+    const next = new Set(selected)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    onSelect(next)
+  }
   return (
     <div className="space-y-2">
-      {items.map((it) => (
-        <ItemCard key={it.id} item={it} board={board} team={team} onOpen={() => onOpen(it)} showStatus />
-      ))}
+      {items.map((it) => {
+        const on = !!selected?.has(it.id)
+        return (
+          <div key={it.id} className="flex items-stretch gap-2">
+            {onSelect && (
+              <button
+                type="button"
+                onClick={() => toggle(it.id)}
+                aria-label={on ? 'Unselect' : 'Select'}
+                aria-pressed={on}
+                className="-ml-1 flex w-8 shrink-0 items-center justify-center"
+              >
+                <span
+                  className={cn(
+                    'flex h-5 w-5 items-center justify-center rounded-md border-2 transition',
+                    on ? 'border-pine-600 bg-pine-600 text-white' : 'border-ink-300 bg-white'
+                  )}
+                >
+                  {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                </span>
+              </button>
+            )}
+            <div className={cn('min-w-0 flex-1 rounded-lg', on && 'ring-2 ring-pine-500')}>
+              <ItemCard item={it} board={board} team={team} onOpen={() => (selecting ? toggle(it.id) : onOpen(it))} showStatus />
+            </div>
+          </div>
+        )
+      })}
       <button
         type="button"
         onClick={onAdd}
